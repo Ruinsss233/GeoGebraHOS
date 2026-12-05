@@ -5,10 +5,6 @@
 ## 关于 GeoGebra 源码
 
 - 目标仓库：<https://github.com/geogebra/geogebra>（官方 GeoGebra 源码，Java + GWT）。
-- 首次尝试时开发机没有可用的公网出口，后来定位到真正原因：git 配置里残留了未运行的本地代理（`http.proxy=http://127.0.0.1:…`）。用 `git -c http.proxy= -c https.proxy=` 显式清空代理后即可直连 GitHub，已成功克隆仓库到 `D:\DSH\geogebra-src`（`--depth 1 --filter=blob:none --sparse`，`refs/heads/main` = `58065d34c06115adfafac84a93390f6e39c36799`），并按需稀疏拉取 `kernel/parser`、`kernel/commands`、`kernel/arithmetic` 等目录。
-- 即使有源码，也无法直接编译到鸿蒙：GeoGebra 主体是 Java 桌面程序 + GWT 编译的 Web 前端，HarmonyOS 不提供 JVM / GWT 运行时，也没有可用的 WebView 嵌入方案来承载完整 GeoGebra（体量大、依赖 WebGL/Canvas 与浏览器 API）。
-- 因此本工程采用「按 Java 源码移植语义 + 原生 ArkTS 重写内核」的路线：表达式语法、几何构造与命令分派参照官方实现重写，UI 用 ArkUI 的 Canvas 与液态玻璃组件实现。移植清单见下节。
-
 ### 从 Java 源码移植的构造（`kernel/commands` + `kernel/algos`）
 Java 侧命令类大多只做参数检查与算法分派，真正的几何算法在 algos 中；因此移植时按「命令语义 + 几何定义」重写为 ArkTS，并保留 GeoGebra 的输入名称：
 
@@ -202,35 +198,6 @@ GeoGebraHOS/
 ├─ oh-package.json5
 └─ hvigorfile.ts
 ```
-
-## 构建
-
-环境：DevEco Studio（build `DS-261.23567.138.36.2600821`）+ OpenHarmony SDK API 26（`D:\DevEco Studio\sdk`）。命令行构建：
-
-```powershell
-cd D:\DSH\GeoGebraHOS
-$env:DEVECO_SDK_HOME='D:\DevEco Studio\sdk'
-$env:NODE_HOME='D:\DevEco Studio\tools\node'
-& 'D:\DevEco Studio\tools\node\node.exe' 'D:\DevEco Studio\tools\hvigor\bin\hvigorw.js' `
-  --mode module -p product=default -p buildMode=debug assembleHap --no-daemon
-```
-
-产物：`entry\build\default\outputs\default\entry-default-unsigned.hap`（约 762 KB）。
-
-也可直接用 DevEco Studio 打开工程根目录，同步后运行。
-
-> 说明：工程未配置签名（`build-profile.json5` 中 `signingConfigs` 为空），因此构建产物是 unsigned HAP。安装到真机需在 DevEco Studio 里配置自动签名（需登录华为开发者账号）或使用自有证书与 Profile。
-
-## 验证情况
-
-- `hvigor assembleHap` 构建通过（"BUILD SUCCESSFUL in 26 s 860 ms"，HAP 915,989 B），无 ArkTS 错误；仅两条提示：未配置签名、`TextInputController` 的系统能力提示。
-- 核心逻辑单元测试（把 `core/*.ets` 原样复制为 `.ts`，用 SDK 自带 tsc 编译后在 Node 中运行）：**35 项基础 + 27 项命令 + 11 项自动交点/变量 + 16 项新命令 + 15 项解方程 + 23 项解三角形 = 127 项全部通过**。覆盖解析、求值、隐式乘法、上标与根号、函数复合、命令、求交、滑块依赖、命中测试、级联删除、视口缩放锚点、射线端点、多边形面积/周长、平行/垂直/中垂线、距离、三点外接圆、角度、正多边形、旋转/平移/反射、`Area`/`Perimeter`/`Slope` 派生值、线段中点与级联删除；解方程覆盖一次/二次/三次/双重根/因式分解/三角/有理/恒等式/参数滑块/自定义未知量/缺 `=` 报错；解三角形覆盖 SSS/SAS/ASA 的角度与面积、半径、顶点坐标、三角形不等式与角度非法输入、全角数字解析。
-- 绘制层用 Mock Canvas 上下文跑通 **13 种场景**（空白画布、多函数、点线圆、交点坐标标注、射线+多边形、拖拽环、待选环、关网格、极端视口尺寸），无异常调用。
-- 真机回归：用户已安装多版并截图反馈——第一轮「浮层互相遮挡、图标实心黑块」、第二轮「图标太小、缺少计算器输入」、第三轮「坐标轴数字太小、交点要手动加、名称仍是 GeoGebra」、第四轮「图标未居中且太小、需要设置菜单」均已修复并进入本版；第五轮「交点坐标要直接显示、解方程与解三角形要有内置界面」已在本次实现（坐标标注 + 两个专用面板）。
-- 本机 `hdc list targets` 为空、且未安装模拟器镜像，因此**尚未在真机/模拟器上做自动化运行验证**；UI 的最终观感需在设备上确认。
-
-## 已知限制与后续
-
 - 无持久化：退出应用后图形不保留（下一步可接 `PersistentStorage` 或关系型数据库）。
 - 未实现 `.ggb` 文件导入导出、GeoGebra 命令全集、3D 视图、统计与微积分。
 - 函数仅支持单变量 `x`，暂不支持参数方程、极坐标、分段函数。
