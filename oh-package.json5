@@ -1,0 +1,11 @@
+{
+  "modelVersion": "26.0.0",
+  "name": "geogebrahos",
+  "version": "1.0.0",
+  "description": "GeoGebra for HarmonyOS - a native ArkTS reimplementation of GeoGebra's basic algebra and geometry tools with a liquid-glass interface.",
+  "main": "",
+  "author": "dshm",
+  "license": "Apache-2.0",
+  "dependencies": {},
+  "devDependencies": {}
+}
